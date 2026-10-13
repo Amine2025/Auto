@@ -1,0 +1,75 @@
+// Prisma schema — Garage MT Performance 91
+// SQLite database
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  longDescription String?
+  price       String
+  duration    Int      // in minutes
+  image       String
+  icon        String
+  featured    Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  appointments Appointment[]
+}
+
+model Appointment {
+  id          String   @id @default(cuid())
+  serviceId   String
+  service     Service  @relation(fields: [serviceId], references: [id])
+  customerName String
+  customerEmail String
+  customerPhone String
+  vehicleModel String?
+  vehiclePlate String?
+  notes       String?
+  date        DateTime // the appointment date+time
+  status      String   @default("pending") // pending, confirmed, cancelled, completed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+  @@index([serviceId])
+  @@index([status])
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  authorName  String
+  authorAvatar String?
+  rating      Int      // 1-5
+  comment     String
+  vehicleModel String?
+  serviceSlug String?
+  approved    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([approved])
+  @@index([serviceSlug])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      String   @default("user") // "user" | "admin"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

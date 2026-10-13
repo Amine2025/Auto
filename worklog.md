@@ -1,0 +1,331 @@
+# Worklog — Site Garage MT Performance 91
+
+Projet : Site web dynamique et immersif pour garage automobile MT Performance 91 (Lisses, 91090).
+Stack : Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 + shadcn/ui + Prisma (SQLite) + z-ai-web-dev-sdk (génération d'images).
+
+Fonctionnalités demandées :
+- Prise de rendez-vous sur agenda (calendrier + créneaux horaires)
+- Avis clients (notation étoiles + commentaire)
+- Services développés avec photos HD
+- Design immersif et dynamique
+
+---
+Task ID: 1
+Agent: Orchestrator (main)
+Task: Initialisation du worklog et planification
+
+Work Log:
+- Lecture du fichier uploadé (Garage mécanique automobile) → HTML existant de MT Performance 91
+- Identification des infos clés : adresse 17 Rue du Bel Air, 91090 Lisses ; tél +33753754539 ; horaires Lun-Ven 9h30-18h30, Sam 10h-16h30
+- Spécialités : mécanique générale, hybride, électrique, diagnostic électronique, carte grise express
+- Stack confirmée : Next.js 16 + Tailwind + shadcn/ui + Prisma + z-ai-web-dev-sdk
+- Décision design : thème sombre immersif + accents orange/rouge (performance automobile), pas d'indigo/bleu
+- Plan : sous-agents parallèles pour génération d'images + frontend + backend
+
+Stage Summary:
+- Worklog créé, architecture planifiée.
+- Prochaines étapes : génération d'images HD (Task 2), schéma Prisma (Task 3), frontend (Task 4), backend (Task 5).
+
+---
+Task ID: 2
+Agent: Image Generator
+Task: Génération de 12 images HD (hero, services, équipe, logo, CTA) pour le site MT Performance 91 via z-ai CLI.
+
+Work Log:
+- Lecture du worklog existant pour contexte (garage MT Performance 91, thème sombre + accents orange/rouge).
+- Création du dossier cible : `mkdir -p /home/z/my-project/public/images`.
+- Vérification du CLI `z-ai image --help` : tailles supportées par le CLI = 1024x1024, 768x1344, 864x1152, 1344x768, 1152x864, 1440x720, 720x1440.
+- Tentative initiale hero-garage en 1440x720 → échec API (status 400) : l'API requiert dimensions multiples de 32 ; 720 n'est pas divisible par 32 (720/32=22.5). Le CLI liste 1440x720 mais l'API sous-jacente la rejette.
+- Fallback appliqué pour hero-garage et cta-bg : passage à 1344x768 (large, multiples de 32 valides, ≈1.75:1 proche du 2:1 demandé).
+- Génération séquentielle des 12 images (1 par 1) avec prompts détaillés fournis. Toutes réussies au 1er essai, aucun retry nécessaire.
+- Vérification finale : `ls -la` + `file` → 12 fichiers PNG présents, dimensions confirmées (1344x768 pour 11 images, 1024x1024 pour le logo).
+
+Stage Summary:
+- 12 images générées avec succès dans `/home/z/my-project/public/images/` :
+  - hero-garage.png (1344x768, 117 Ko) — fallback 1440x720→1344x768
+  - service-mecanique.png (1344x768, 103 Ko)
+  - service-hybride.png (1344x768, 143 Ko)
+  - service-electrique.png (1344x768, 108 Ko)
+  - service-diagnostic.png (1344x768, 131 Ko)
+  - service-freinage.png (1344x768, 95 Ko)
+  - service-vidange.png (1344x768, 98 Ko)
+  - service-pneus.png (1344x768, 138 Ko)
+  - service-carte-grise.png (1344x768, 85 Ko)
+  - about-team.png (1344x768, 101 Ko)
+  - logo-mt.png (1024x1024, 40 Ko)
+  - cta-bg.png (1344x768, 124 Ko) — fallback 1440x720→1344x768
+- Note technique : le CLI z-ai enregistre les images avec extension .png mais le contenu réel est JPEG/JFIF (compatibilité navigateur OK via content-sniffing ; si besoin de vrai PNG, conversion via `cwebp`/`magick` requise).
+- Échecs : 0 image définitive. 2 ajustements de taille (hero-garage et cta-bg) en raison d'une incohérence entre la liste de tailles du CLI et la contrainte API (multiples de 32).
+- Prochaines étapes possibles : intégration dans les composants Next.js (Task 4), schéma Prisma (Task 3), backend (Task 5).
+
+---
+Task ID: 3-5
+Agent: Orchestrator (main)
+Task: Schéma Prisma + APIs backend + frontend immersif
+
+Work Log:
+- Schéma Prisma créé : models Service, Appointment, Review (avec index et relations)
+- `bun run db:push` exécuté avec succès
+- Seeder créé (scripts/seed.ts) : 8 services + 8 avis initiaux
+- APIs créées :
+  - GET /api/services (liste services)
+  - GET /api/appointments/slots?date=YYYY-MM-DD (créneaux disponibles)
+  - GET/POST /api/appointments (liste + création RDV avec validation Zod + anti-double-réservation)
+  - GET/POST /api/reviews (liste + stats + création avis avec validation)
+- Frontend construit (src/components/sections/) :
+  - Navbar (sticky, mobile menu, scroll-aware)
+  - Hero (plein écran, image HD, animations Framer Motion, trust badges)
+  - Stats (carte glass flottante avec 4 KPIs)
+  - Services (grille 8 cartes avec photos HD, hover effects, badges, durée, prix)
+  - About (équipe photo + spécialités + horaires + contact)
+  - Booking (multi-étapes : service → calendrier FR → créneaux → formulaire → confirmation animée)
+  - Reviews (stats distribution + grille avis + dialog d'ajout avec notation étoiles)
+  - CTA (bandeau avec image background + 3 boutons)
+  - Footer (sticky bottom, contact, horaires, social)
+- Thème global : sombre immersif + accents orange (performance automobile), pas d'indigo/bleu
+- Layout : min-h-screen flex flex-col, footer mt-auto (sticky bottom garanti)
+- Bug corrigé : icône `Snapchat` inexistante dans lucide-react → remplacée par `Ghost`
+- APIs testées via curl : tous retours 200/201, validation 400/409 fonctionne, anti-double-réservation OK
+
+Stage Summary:
+- Site complet fonctionnel : 8 sections, APIs CRUD, DB seeded.
+- Créneaux dynamiques selon horaires (Lun-Ven 9h30-18h30, Sam 10h-16h30, Dim fermé).
+- Prêt pour vérification Agent Browser (Task 7).
+
+---
+Task ID: 7
+Agent: Orchestrator (main)
+Task: Vérification finale avec Agent Browser
+
+Work Log:
+- Page ouverte sur http://localhost:3000 — titre correct "MT Performance 91 | Mécanique, Hybride & Électrique à Lisses (91)"
+- Aucune erreur console, aucune erreur runtime
+- Hero : rendu parfait, image HD immersive, badges de confiance, animations Framer Motion
+- Stats : carte glass flottante avec 4 KPIs (15+ ans, 2400+ clients, 1800+ véhicules, 4.9/5)
+- Services : 8 cartes avec photos HD, hover effects, badges "Populaire", prix, durée — affichage impeccable
+- Booking : test du flux complet
+  * Sélection date (15 oct 2026) → 9 créneaux chargés dynamiquement (9h30-17h30)
+  * Sélection service (Mécanique générale) via combobox
+  * Remplissage formulaire (nom, téléphone, email, véhicule, plaque)
+  * Soumission → carte de confirmation animée avec tous les détails + toast succès
+- Reviews : note moyenne 4.8/5, distribution par étoiles (barres), grille d'avis, dialog d'ajout avec notation 5 étoiles → avis ajouté en haut de liste, toast succès
+- CTA : bandeau avec image background + 3 boutons (RDV, WhatsApp, Appeler)
+- Footer : 4 colonnes (brand+social, nav, contact, horaires), sticky en bas (mt-auto), SIREN + copyright
+- Mobile responsive (390x844) : menu hamburger fonctionnel, layout empilé vertical, lisibilité parfaite
+- Desktop (1440x900) : layout multi-colonnes cohérent
+- Anti-double-réservation testé → 409 Conflict
+- Validation Zod testée → 400 Bad Request pour commentaires courts
+- Lint : 0 erreur
+- DB re-seedée en état propre (8 services, 8 avis)
+
+Stage Summary:
+- ✅ Site 100% fonctionnel et vérifié end-to-end
+- ✅ Design immersif sombre + accents orange (performance automobile)
+- ✅ Prise de rendez-vous complète avec agenda dynamique
+- ✅ Avis clients avec stats et formulaire d'ajout
+- ✅ Services avec photos HD générées par IA
+- ✅ Responsive mobile + desktop
+- ✅ Footer sticky en bas
+- ✅ Aucune erreur console/runtime
+- Projet terminé avec succès.
+
+---
+Task ID: 8-12
+Agent: Orchestrator (main)
+Task: Changement de nom, téléphone et image hero immersive
+
+Work Log:
+- Nouvelle image hero générée via z-ai CLI (prompt cinématique : motion blur sports car, sparks, neon orange, volumetric lighting) → /public/images/hero-garage-v2.jpg (1344x768, 134 Ko)
+- Fichier src/lib/garage.ts mis à jour :
+  * name: "MT Performance 91" → "Mécanique Auto"
+  * legalName: "MT PERFORMANCE 91" → "MÉCANIQUE AUTO"
+  * phone: "+33753754539" → "+33775533946"
+  * phoneDisplay: "07 53 75 45 39" → "07 75 53 39 46"
+  * email: "contact@mecanique-auto.fr"
+  * whatsapp: "https://wa.me/33775533946"
+  * social: instagram/snapchat mis à jour vers "mecanique.auto"
+  * siren: "" (vidé, ne s'affiche plus dans le footer grâce à rendu conditionnel)
+- layout.tsx : titre metadata → "Mécanique Auto | Mécanique, Hybride & Électrique à Lisses (91)"
+- Navbar.tsx : "MT Performance" → "Mécanique Auto"
+- Footer.tsx : "MT Performance" → "Mécanique Auto" + SIREN conditionnel (affiché seulement si non vide)
+- Hero.tsx : nouvelle image hero-garage-v2.jpg + animations dynamiques ajoutées :
+  * Effet Ken Burns (zoom lent infini sur l'image)
+  * Parallaxe au scroll (image se déplace à vitesse différente du contenu)
+  * 8 particules/étincelles flottantes animées (opacity + scale + y)
+  * Balayage lumineux diagonal animé (light sweep)
+  * Glows d'accent pulsants (opacity animée)
+  * Trust badges avec hover effect (y + scale)
+  * Bouton scroll indicator animé (y bounce)
+  * Contenu avec parallaxe + fade au scroll
+- Alt text mis à jour dans About.tsx, Reviews.tsx, CTA.tsx
+- Commentaire CSS mis à jour
+- Lint : 0 erreur
+- Vérification Agent Browser :
+  * Titre page : "Mécanique Auto | Mécanique, Hybride & Électrique à Lisses (91)" ✓
+  * Navbar : "Mécanique Auto" + "07 75 53 39 46" ✓
+  * Footer : "Mécanique Auto" + "07 75 53 39 46" + pas de SIREN ✓
+  * Lien tel: → tel:+33775533946 ✓
+  * Lien WhatsApp → https://wa.me/33775533946 ✓
+  * Hero : image immersive et dynamique confirmée par VLM ✓
+  * Mobile : menu hamburger contient bien le téléphone ✓
+
+Stage Summary:
+- ✅ Nom changé partout : "Mécanique Auto"
+- ✅ Téléphone changé : 07 75 53 39 46 (+ tel: + WhatsApp cohérents)
+- ✅ Nouvelle image hero immersive + dynamique (Ken Burns, parallaxe, particules, light sweep)
+- ✅ Vérifié sur desktop et mobile
+- Aucune erreur console/runtime bloquante.
+
+---
+Task ID: 13-16
+Agent: Orchestrator (main)
+Task: Changement d'adresse Lisses → 17 Rue Charles de Gaulle, Paris
+
+Work Log:
+- garage.ts mis à jour :
+  * street: "17 Rue du Bel Air" → "17 Rue Charles de Gaulle"
+  * city: "Lisses" → "Paris"
+  * postalCode: "91090" → "75008"
+  * region: "Île-de-France" (inchangé)
+  * geo: lat/lng mis à jour pour Paris 8e (48.8738, 2.295)
+  * mapsUrl: "https://www.google.com/maps/place/17+Rue+Charles+de+Gaulle,+75008+Paris"
+  * areas: remplacé villes Essonne par quartiers Paris (Paris 8e, Paris 17e, Neuilly, Levallois, Courbevoie, Puteaux, Saint-Denis, Boulogne-Billancourt)
+- Navbar.tsx : badge "91 · Lisses" → "Paris"
+- Footer.tsx : badge "91 · Lisses" → "Paris" + description "à Lisses (91090)" → "à Paris (75008)"
+- Hero.tsx : badge "Garage ouvert · Lisses (91090)" → "Garage ouvert · Paris (75008)" + sous-titre "à Lisses" → "à Paris"
+- About.tsx : alt image "à Lisses" → "à Paris" + titre "à Lisses" → "à Paris" + texte "basé à Lisses (91090), au cœur de l'Essonne" → "basé à Paris (75008), au cœur du 8e arrondissement"
+- layout.tsx : tous les métadonnées SEO mises à jour (titre, description, keywords, OG, Twitter) → "Paris (75008)"
+- Booking.tsx : utilise déjà GARAGE.address.* dynamiquement → affiche automatiquement la nouvelle adresse dans la confirmation de RDV
+- Lint : 0 erreur
+- Vérification Agent Browser :
+  * Titre page : "Mécanique Auto | Mécanique, Hybride & Électrique à Paris (75008)" ✓
+  * Navbar badge : "PARIS" ✓
+  * Hero badge : "Garage ouvert · Paris (75008)" ✓
+  * Footer adresse : "17 Rue Charles de Gaulle, 75008 Paris" ✓
+  * Lien Maps (itinéraire + footer) : "17+Rue+Charles+de+Gaulle,+75008+Paris" ✓
+  * Section À propos : "basé à Paris (75008), au cœur du 8e arrondissement" ✓
+  * Confirmation RDV : "17 Rue Charles de Gaulle, 75008 Paris" ✓
+  * Aucune erreur console/runtime
+
+Stage Summary:
+- ✅ Adresse changée partout : 17 Rue Charles de Gaulle, 75008 Paris
+- ✅ Badge navbar/footer : "Paris"
+- ✅ Métadonnées SEO mises à jour
+- ✅ Liens Google Maps cohérents
+- ✅ Confirmation de RDV affiche la nouvelle adresse
+- Aucune référence résiduelle à Lisses/91090/Essonne.
+
+---
+Task ID: 17-21
+Agent: Orchestrator (main)
+Task: Ajout d'un chatbot IA pour renseigner et aider les clients
+
+Work Log:
+- Skill LLM consulté pour comprendre l'API z-ai-web-dev-sdk (chat.completions.create)
+- API backend créée : src/app/api/chat/route.ts
+  * POST /api/chat avec body { messages: [{role, content}] }
+  * System prompt riche généré dynamiquement avec données DB (services, avis, horaires, adresse, téléphone)
+  * Instance ZAI réutilisée (singleton) pour performance
+  * Validation : max 10 messages historique, contenu < 2000 chars
+  * Fallback gracieux en cas d'erreur (retourne message avec numéro de téléphone)
+  * Règles du system prompt : répondre en français, concis, orienter vers RDV/phone, ne pas inventer, pas de conseils de réparation DIY (sécurité)
+- Widget chatbot créé : src/components/chat/ChatWidget.tsx
+  * Bouton flottant orange en bas à droite avec :
+    - Anneau pulsant (animate-ping)
+    - Badge "1" (nouveau message) qui disparaît à l'ouverture
+    - Animation spring à l'apparition
+    - Hover/tap effects
+  * Panneau de chat (400px desktop, full-width mobile avec marges 12px) :
+    - Header gradient orange : "Assistant Mécanique Auto" + statut "En ligne" + bouton Reset
+    - Zone messages scrollable avec bulles différenciées (user droite orange, assistant gauche card)
+    - Avatars Bot/User
+    - Indicateur de saisie animé (3 points bounce)
+    - 4 suggestions cliquables au démarrage
+    - Zone saisie avec input + bouton Send rond
+    - Auto-scroll vers le dernier message
+    - Auto-focus à l'ouverture
+  * Animations Framer Motion : ouverture/fermeture scale+fade, messages slide-in
+- Intégré dans page.tsx : <ChatWidget /> en dehors du main, fixed en bas à droite
+- Lint : 0 erreur
+- Tests API curl :
+  * "Quels sont vos horaires ?" → réponse correcte avec liste horaires + proposition RDV 📅
+  * "Vous réparez les voitures hybrides ?" → réponse sur spécialité hybride + proposition RDV
+- Tests Agent Browser :
+  * Bouton chatbot visible en bas à droite avec badge "1" ✓
+  * Ouverture du panneau : header, message de bienvenue, 4 suggestions, zone saisie ✓
+  * Clic suggestion "Quels sont vos services ?" → réponse détaillée avec tous services + tarifs ✓
+  * Message personnalisé "J'ai un voyant moteur sur ma Peugeot 308" → réponse pertinente proposant diagnostic 49€ + RDV ✓
+  * Responsive mobile (390px et 360px) : marges 12px de chaque côté, largeur adaptée ✓
+  * Aucune erreur console/runtime
+
+Stage Summary:
+- ✅ Chatbot IA ajouté avec bouton flottant animé
+- ✅ Assistant connaît le contexte complet du garage (services, horaires, adresse, téléphone, tarifs, avis)
+- ✅ Réponses pertinentes, concises et orientées client (RDV/appel)
+- ✅ UI moderne : bulles, avatars, suggestions, indicateur de saisie
+- ✅ Responsive mobile + desktop
+- ✅ API robuste avec fallback gracieux
+- Aucune erreur. Chatbot pleinement fonctionnel.
+
+---
+Task ID: 22-27
+Agent: Orchestrator (main)
+Task: Ajout bouton Connexion admin dans le header + panneau d'administration
+
+Work Log:
+- Prisma schema : ajout du modèle User (id, email, name, password, role) + db:push + generate
+- Installation de bcryptjs pour le hashage des mots de passe
+- src/lib/auth.ts : utilitaires hashPassword() et verifyPassword()
+- scripts/seed-admin.ts : seed de l'utilisateur admin (admin@mecanique-auto.fr / admin123)
+- NextAuth v4 configuré :
+  * src/lib/auth-options.ts : Credentials provider, JWT strategy, callbacks jwt/session pour propager id + role
+  * src/app/api/auth/[...nextauth]/route.ts : handler NextAuth
+  * NEXTAUTH_SECRET + NEXTAUTH_URL ajoutés au .env
+  * src/components/providers.tsx : SessionProvider wrapper
+  * layout.tsx : children wrappés dans <Providers>
+- LoginDialog créé (src/components/admin/LoginDialog.tsx) :
+  * Dialog avec email + mot de passe (avec toggle affichage)
+  * signIn("credentials", { redirect: false })
+  * Toast succès/erreur
+  * Mention des identifiants démo
+- AdminPanel créé (src/components/admin/AdminPanel.tsx) :
+  * Sheet (drawer) latéral droit, largeur 2xl
+  * Header avec email + bouton Déconnexion (signOut)
+  * Onglets : Rendez-vous (avec filtre statut) + Avis
+  * Gestion RDV : confirmer/terminer/annuler/supprimer + affichage client complet
+  * Gestion Avis : approuver/masquer/supprimer + affichage notation
+  * Bouton actualiser (RefreshCw)
+  * Badges colorés par statut (jaune/bleu/vert/rouge)
+- API admin créées (protégées par getServerSession + check role admin) :
+  * GET /api/admin/appointments (avec filtre status)
+  * PATCH /api/admin/appointments (update status)
+  * DELETE /api/admin/appointments
+  * GET /api/admin/reviews
+  * PATCH /api/admin/reviews (toggle approved)
+  * DELETE /api/admin/reviews
+- Navbar.tsx mis à jour :
+  * Bouton "Connexion" ajouté à côté du téléphone (desktop) et dans le menu mobile (à côté de "Prendre rendez-vous")
+  * Bouton devient "Admin" (icône ShieldCheck) quand l'utilisateur est connecté en admin
+  * LoginDialog + AdminPanel intégrés
+- Bug résolu : client Prisma non régénéré après ajout du modèle User → redémarrage dev server + regen prisma client → authorize fonctionnel
+- Lint : 0 erreur
+- Vérification Agent Browser :
+  * Bouton "Connexion" visible dans le header à côté de Contact/téléphone ✓
+  * Login dialog : titre "Espace administrateur", champs email/password, identifiants démo affichés ✓
+  * Connexion avec admin@mecanique-auto.fr / admin123 → succès, bouton devient "Admin" ✓
+  * Panneau admin s'ouvre (Sheet) : onglets Rendez-vous (1) et Avis (8) ✓
+  * RDV affiché avec toutes infos client + boutons Confirmer/Terminer/Annuler/Supprimer ✓
+  * Clic "Terminer" → statut passe à "Terminé" (badge vert) ✓
+  * Onglet Avis : liste avec étoiles, boutons Masquer/Supprimer, badge Publié ✓
+  * Déconnexion → bouton redevient "Connexion" ✓
+  * Responsive mobile : "Connexion Admin" dans le menu hamburger ✓
+  * API admin retourne 401 sans session, 200 avec session admin ✓
+
+Stage Summary:
+- ✅ Bouton "Connexion" ajouté dans le header à côté de Contact
+- ✅ Authentification NextAuth v4 (Credentials provider + bcrypt + JWT)
+- ✅ Panneau admin complet (drawer) : gestion RDV + avis, déconnexion
+- ✅ API admin protégées par rôle
+- ✅ Responsive mobile
+- ✅ Identifiants démo : admin@mecanique-auto.fr / admin123
+- Aucune erreur. Fonctionnalité admin pleinement opérationnelle.
