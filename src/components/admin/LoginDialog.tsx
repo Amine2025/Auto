@@ -19,9 +19,11 @@ import { toast } from "sonner"
 export function LoginDialog({
   open,
   onOpenChange,
+  onSuccess,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
+  onSuccess?: () => void
 }) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -44,10 +46,12 @@ export function LoginDialog({
       if (res?.error) {
         toast.error(res.error)
       } else if (res?.ok) {
-        toast.success("Connexion réussie !")
+        toast.success("Connexion réussie ! Ouverture du panneau admin...")
         onOpenChange(false)
         setEmail("")
         setPassword("")
+        // Trigger admin panel opening after the session state updates
+        setTimeout(() => onSuccess?.(), 300)
       } else {
         toast.error("Erreur de connexion")
       }

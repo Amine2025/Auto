@@ -40,6 +40,11 @@ export function Navbar() {
     if (el) el.scrollIntoView({ behavior: "smooth" })
   }
 
+  // Called right after a successful login — open the admin panel automatically
+  const handleLoginSuccess = () => {
+    setAdminOpen(true)
+  }
+
   return (
     <>
       <header
@@ -104,8 +109,7 @@ export function Navbar() {
               {isAdmin ? (
                 <Button
                   onClick={() => setAdminOpen(true)}
-                  variant="outline"
-                  className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
+                  className="gap-1.5 bg-primary/15 border border-primary/40 text-primary hover:bg-primary/25 animate-pulse-glow"
                 >
                   <ShieldCheck className="h-4 w-4" />
                   Admin
@@ -172,8 +176,7 @@ export function Navbar() {
                     setOpen(false)
                     setAdminOpen(true)
                   }}
-                  variant="outline"
-                  className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
+                  className="gap-1.5 bg-primary/15 border border-primary/40 text-primary hover:bg-primary/25"
                 >
                   <ShieldCheck className="h-4 w-4" />
                   Espace Admin
@@ -204,7 +207,11 @@ export function Navbar() {
       </header>
 
       {/* Login dialog */}
-      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
+      <LoginDialog
+        open={loginOpen}
+        onOpenChange={setLoginOpen}
+        onSuccess={handleLoginSuccess}
+      />
 
       {/* Admin panel (only renders when admin is logged in) */}
       {isAdmin && <AdminPanel open={adminOpen} onOpenChange={setAdminOpen} />}

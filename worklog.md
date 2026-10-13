@@ -329,3 +329,34 @@ Stage Summary:
 - ✅ Responsive mobile
 - ✅ Identifiants démo : admin@mecanique-auto.fr / admin123
 - Aucune erreur. Fonctionnalité admin pleinement opérationnelle.
+
+---
+Task ID: 28
+Agent: Orchestrator (main)
+Task: Correction — panneau admin s'ouvre automatiquement après connexion
+
+Work Log:
+- Diagnostic : après connexion, le bouton "Connexion" devenait "Admin" mais le panneau ne s'ouvrait pas automatiquement (l'utilisateur devait cliquer sur "Admin")
+- Solution : ajout d'un callback onSuccess au LoginDialog
+  * LoginDialog reçoit maintenant une prop optionnelle `onSuccess`
+  * Après signIn réussi + fermeture dialog, `setTimeout(() => onSuccess?.(), 300)` est appelé
+  * Navbar passe `handleLoginSuccess` qui fait `setAdminOpen(true)`
+  * Le panneau admin (Sheet) s'ouvre automatiquement 300ms après la connexion
+- Toast mis à jour : "Connexion réussie ! Ouverture du panneau admin..."
+- Bouton "Admin" rendu plus visible : style avec fond primary/15 + bordure primary/40 + animation pulse-glow (desktop)
+- Bug lint résolu : useEffect avec setState supprimé (le AdminPanel est déjà démonté quand isAdmin devient false grâce au rendu conditionnel `{isAdmin && <AdminPanel>}`)
+- Vérification Agent Browser :
+  * Déconnexion → bouton redevient "Connexion" ✓
+  * Clic "Connexion" → dialog s'ouvre ✓
+  * Remplissage admin@mecanique-auto.fr / admin123 + clic "Se connecter" ✓
+  * Panneau admin s'ouvre AUTOMATIQUEMENT après 300ms ✓
+  * Onglets Rendez-vous (0) et Avis (8) visibles ✓
+  * Bouton "Admin" visible dans le header avec animation ✓
+  * Lint : 0 erreur
+
+Stage Summary:
+- ✅ Panneau admin s'ouvre automatiquement après connexion réussie
+- ✅ Bouton "Admin" plus visible (fond orange + animation pulse-glow)
+- ✅ Toast informe l'utilisateur de l'ouverture du panneau
+- ✅ Aucune erreur lint/runtime
+- L'utilisateur voit immédiatement l'interface admin après connexion.
