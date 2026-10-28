@@ -24,9 +24,13 @@ import {
   Eye,
   Users,
   TrendingUp,
+  Database,
+  Search,
+  Zap,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import {
   Sheet,
   SheetContent,
@@ -105,6 +109,33 @@ export function AdminPanel({
     period: { days: number; since: string }
   } | null>(null)
   const [loadingStats, setLoadingStats] = useState(false)
+  const [sivStatus, setSivStatus] = useState<{
+    configured: boolean
+    mode: "live" | "demo"
+    provider: string | null
+    providerName: string | null
+    hasApiKey: boolean
+    apiKeyPreview: string | null
+    availableProviders: Record<string, {
+      name: string
+      url: string
+      docs: string
+      cost: string
+      features: string[]
+    }>
+    lastCheck: string
+  } | null>(null)
+  const [sivTestPlate, setSivTestPlate] = useState("")
+  const [sivTestResult, setSivTestResult] = useState<{
+    success: boolean
+    mode: string
+    provider: string
+    duration: number
+    vehicle: Record<string, unknown> | null
+    error?: string
+    warning?: string
+  } | null>(null)
+  const [testingSiv, setTestingSiv] = useState(false)
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -209,6 +240,54 @@ export function AdminPanel({
     if (tab === "stats" && !stats) loadStats()
   }, [tab, stats, loadStats])
 
+  // ─── SIV status ───
+  const loadSivStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/siv/status")
+      if (res.ok) {
+        const data = await res.json()
+        setSivStatus(data)
+      }
+    } catch {
+      toast.error("Erreur lors du chargement du statut SIV")
+    }
+  }, [])
+
+  // ─── SIV test ───
+  const testSiv = async () => {
+    if (!sivTestPlate.trim()) {
+      toast.error("Saisissez une plaque")
+      return
+    }
+    setTestingSiv(true)
+    setSivTestResult(null)
+    try {
+      const res = await fetch("/api/siv/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plate: sivTestPlate.trim() }),
+      })
+      const data = await res.json()
+      setSivTestResult(data)
+      if (data.success) {
+        toast.success(`Test SIV réussi (${data.duration}ms)`)
+      } else if (data.mode === "demo") {
+        toast.info("Mode démo — configurez le SIV")
+      } else {
+        toast.error(data.error || "Échec du test SIV")
+      }
+    } catch {
+      toast.error("Erreur lors du test SIV")
+    } finally {
+      setTestingSiv(false)
+    }
+  }
+
+  // Auto-load SIV status when siv tab is opened
+  useEffect(() => {
+    if (tab === "siv") loadSivStatus()
+  }, [tab, loadSivStatus])
+
   const toggleReview = async (id: string, approved: boolean) => {
     try {
       const res = await fetch("/api/admin/reviews", {
@@ -280,7 +359,7 @@ export function AdminPanel({
           className="flex-1 flex flex-col overflow-hidden"
         >
           <div className="px-5 pt-3 border-b border-border">
-            <TabsList className="grid grid-cols-3 w-full">
+            <TabsList className="grid grid-cols-4 w-full">
               <TabsTrigger value="appointments" className="gap-1.5">
                 <Calendar className="h-3.5 w-3.5" />
                 RDV
@@ -298,6 +377,10 @@ export function AdminPanel({
               <TabsTrigger value="stats" className="gap-1.5">
                 <BarChart3 className="h-3.5 w-3.5" />
                 Stats
+              </TabsTrigger>
+              <TabsTrigger value="siv" className="gap-1.5">
+                <Database className="h-3.5 w-3.5" />
+                SIV
               </TabsTrigger>
             </TabsList>
           </div>
@@ -656,6 +739,223 @@ export function AdminPanel({
                     Aucune donnée disponible
                   </p>
                 )}
+              </TabsContent>
+            )}
+            {/* SIV tab */}
+            {tab === "siv" && (
+              <TabsContent value="siv" className="m-0 p-4 space-y-4">
+                {/* Status card */}
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Database className="h-4 w-4 text-primary" />
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground">
+                      Statut SIV
+                    </h3>
+                    {sivStatus?.configured ? (
+                      <Badge className="ml-auto bg-green-500/15 text-green-500 border border-green-500/30" variant="outline">
+                        <Check className="h-3 w-3 mr-1" />
+                        Activé
+                      </Badge>
+                    ) : (
+                      <Badge className="ml-auto bg-yellow-500/15 text-yellow-500 border border-yellow-500/30" variant="outline">
+                        Mode démo
+                      </Badge>
+                    )}
+                  </div>
+                  {sivStatus ? (
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Provider :</span>
+                        <span className="text-foreground font-medium">
+                          {sivStatus.providerName ?? "Aucun (démo)"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Clé API :</span>
+                        <span className="text-foreground font-mono">
+                          {sivStatus.apiKeyPreview ?? "Non configurée"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Mode :</span>
+                        <span className="text-foreground font-medium uppercase">
+                          {sivStatus.mode}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex justify-center py-4">
+                      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Test connection */}
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Search className="h-4 w-4 text-primary" />
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground">
+                      Tester la connexion
+                    </h3>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={sivTestPlate}
+                      onChange={(e) => setSivTestPlate(e.target.value.toUpperCase())}
+                      placeholder="AB-123-CD"
+                      className="flex-1 uppercase"
+                      onKeyDown={(e) => e.key === "Enter" && testSiv()}
+                    />
+                    <Button
+                      onClick={testSiv}
+                      disabled={testingSiv || !sivTestPlate.trim()}
+                      size="sm"
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                    >
+                      {testingSiv ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Zap className="h-4 w-4" />
+                      )}
+                      Tester
+                    </Button>
+                  </div>
+
+                  {/* Test result */}
+                  {sivTestResult && (
+                    <div className="mt-3 rounded-lg border border-border bg-background/60 p-3 text-xs">
+                      {sivTestResult.success ? (
+                        <>
+                          <div className="flex items-center gap-2 mb-2">
+                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            <span className="font-semibold text-foreground">
+                              Succès ({sivTestResult.duration}ms)
+                            </span>
+                            <Badge variant="outline" className="ml-auto text-[10px]">
+                              {sivTestResult.mode === "demo" ? "Démo" : "Live"}
+                            </Badge>
+                          </div>
+                          {sivTestResult.vehicle && (
+                            <div className="grid grid-cols-2 gap-1.5 text-muted-foreground">
+                              <span>Marque :</span>
+                              <span className="text-foreground font-medium">
+                                {String(sivTestResult.vehicle.brand ?? "—")}
+                              </span>
+                              <span>Modèle :</span>
+                              <span className="text-foreground font-medium">
+                                {String(sivTestResult.vehicle.model ?? "—")}
+                              </span>
+                              <span>Année :</span>
+                              <span className="text-foreground font-medium">
+                                {String(sivTestResult.vehicle.year ?? "—")}
+                              </span>
+                              <span>VIN :</span>
+                              <span className="text-foreground font-mono text-[10px]">
+                                {String(sivTestResult.vehicle.vin ?? "—")}
+                              </span>
+                              <span>Crit&apos;Air :</span>
+                              <span className="text-foreground font-medium">
+                                {String(sivTestResult.vehicle.critair ?? "—")}
+                              </span>
+                              <span>1ère immat. :</span>
+                              <span className="text-foreground font-medium">
+                                {String(sivTestResult.vehicle.firstRegistration ?? "—")}
+                              </span>
+                            </div>
+                          )}
+                          {sivTestResult.warning && (
+                            <p className="text-yellow-500 mt-2">
+                              ⚠️ {sivTestResult.warning}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <XCircle className="h-4 w-4 text-destructive" />
+                          <span className="text-foreground">
+                            {sivTestResult.error ?? "Échec"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Available providers */}
+                {sivStatus?.availableProviders && (
+                  <div className="rounded-xl border border-border bg-card p-4">
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground mb-3">
+                      Providers SIV disponibles
+                    </h3>
+                    <div className="space-y-2">
+                      {Object.entries(sivStatus.availableProviders).map(
+                        ([key, p]) => (
+                          <div
+                            key={key}
+                            className={`rounded-lg border p-2.5 ${
+                              sivStatus.provider === key
+                                ? "border-primary bg-primary/5"
+                                : "border-border"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-medium text-foreground">
+                                {p.name}
+                              </span>
+                              {sivStatus.provider === key && (
+                                <Badge className="text-[9px] bg-primary text-primary-foreground" variant="outline">
+                                  Actif
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground mt-1">
+                              {p.cost}
+                            </div>
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {p.features.map((f) => (
+                                <span
+                                  key={f}
+                                  className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
+                                >
+                                  {f}
+                                </span>
+                              ))}
+                            </div>
+                            <a
+                              href={p.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-primary hover:underline mt-1.5 inline-block"
+                            >
+                              → {p.url}
+                            </a>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Setup instructions */}
+                <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs">
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-foreground mb-2">
+                    📖 Configuration
+                  </h3>
+                  <p className="text-muted-foreground mb-2">
+                    Pour activer le SIV en production, ajoutez dans{" "}
+                    <code className="px-1 py-0.5 rounded bg-muted text-foreground">
+                      .env
+                    </code>{" "}
+                    :
+                  </p>
+                  <pre className="bg-background border border-border rounded p-2 text-[10px] overflow-x-auto">
+{`VEHICLE_API_PROVIDER=apiplaqueimmatriculation
+VEHICLE_API_KEY=votre_cle_api`}
+                  </pre>
+                  <p className="text-muted-foreground mt-2">
+                    Sans clé, le mode démo fonctionne automatiquement.
+                  </p>
+                </div>
               </TabsContent>
             )}
           </div>

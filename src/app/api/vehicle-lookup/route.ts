@@ -8,16 +8,22 @@ import { z } from "zod"
  * │ Comment configurer une vraie API (au choix) :                          │
  * ├─────────────────────────────────────────────────────────────────────────┤
  * │                                                                         │
- * │  Option A — apiplaqueimmatriculation.com                                │
+ * │  Option A — apiplaqueimmatriculation.com (SIV complet)                  │
  * │    1. Créer un compte sur https://apiplaqueimmatriculation.com          │
  * │    2. Ajouter dans .env :                                               │
  * │         VEHICLE_API_PROVIDER=apiplaqueimmatriculation                  │
  * │         VEHICLE_API_KEY=VotreCleIci                                    │
  * │                                                                         │
- * │  Option B — apiplaque.com                                               │
+ * │  Option B — apiplaque.com (SIV complet)                                 │
  * │    1. Créer un compte sur https://apiplaque.com                         │
  * │    2. Ajouter dans .env :                                               │
  * │         VEHICLE_API_PROVIDER=apiplaque                                 │
+ * │         VEHICLE_API_KEY=VotreCleIci                                    │
+ * │                                                                         │
+ * │  Option C — siv-auto.com (SIV + historique)                             │
+ * │    1. Créer un compte sur https://siv-auto.com                         │
+ * │    2. Ajouter dans .env :                                               │
+ * │         VEHICLE_API_PROVIDER=siv-auto                                  │
  * │         VEHICLE_API_KEY=VotreCleIci                                    │
  * │                                                                         │
  * │  Sans clé configurée → mode démo (mock data) pour démonstration.       │
@@ -35,6 +41,14 @@ interface VehicleInfo {
   year: number | null
   fuelType: string | null
   power: string | null
+  // Champs SIV officiels additionnels
+  vin: string | null
+  color: string | null
+  firstRegistration: string | null
+  critair: string | null
+  energy: string | null
+  cv: number | null
+  ptac: string | null
   source: "live" | "demo"
 }
 
@@ -64,6 +78,13 @@ const DEMO_VEHICLES: Record<string, Omit<VehicleInfo, "plate" | "source">> = {
     year: 2021,
     fuelType: "Diesel",
     power: "130 ch",
+    vin: "VF3LAHNZJMS123456",
+    color: "Gris",
+    firstRegistration: "2021-03-15",
+    critair: "2",
+    energy: "GO",
+    cv: 7,
+    ptac: "1860 kg",
   },
   CD456EF: {
     brand: "Renault",
@@ -71,6 +92,13 @@ const DEMO_VEHICLES: Record<string, Omit<VehicleInfo, "plate" | "source">> = {
     year: 2022,
     fuelType: "Essence",
     power: "100 ch",
+    vin: "VF1BHAHJ657890123",
+    color: "Rouge",
+    firstRegistration: "2022-06-08",
+    critair: "1",
+    energy: "ES",
+    cv: 5,
+    ptac: "1545 kg",
   },
   EF789GH: {
     brand: "Volkswagen",
@@ -78,6 +106,13 @@ const DEMO_VEHICLES: Record<string, Omit<VehicleInfo, "plate" | "source">> = {
     year: 2020,
     fuelType: "Diesel",
     power: "150 ch",
+    vin: "WVWZZZAUZGW123456",
+    color: "Noir",
+    firstRegistration: "2020-11-22",
+    critair: "2",
+    energy: "GO",
+    cv: 8,
+    ptac: "2010 kg",
   },
   GH012IJ: {
     brand: "Toyota",
@@ -85,6 +120,13 @@ const DEMO_VEHICLES: Record<string, Omit<VehicleInfo, "plate" | "source">> = {
     year: 2023,
     fuelType: "Hybride",
     power: "116 ch",
+    vin: "JTDKARFP503456789",
+    color: "Bleu",
+    firstRegistration: "2023-01-12",
+    critair: "1",
+    energy: "ES/EL",
+    cv: 6,
+    ptac: "1620 kg",
   },
   IJ345KL: {
     brand: "Tesla",
@@ -92,6 +134,13 @@ const DEMO_VEHICLES: Record<string, Omit<VehicleInfo, "plate" | "source">> = {
     year: 2022,
     fuelType: "Électrique",
     power: "283 ch",
+    vin: "5YJ3E1EA7NF123456",
+    color: "Blanc",
+    firstRegistration: "2022-09-30",
+    critair: "0",
+    energy: "EL",
+    cv: 11,
+    ptac: "2010 kg",
   },
 }
 
@@ -104,28 +153,63 @@ function getDemoVehicle(normalizedPlate: string): VehicleInfo | null {
   const brands = ["Peugeot", "Renault", "Citroën", "Volkswagen", "BMW", "Audi"]
   const models = ["208", "Clio", "C3", "Golf", "Série 1", "A3"]
   const fuels = ["Essence", "Diesel", "Hybride", "Électrique"]
+  const colors = ["Gris", "Noir", "Blanc", "Bleu", "Rouge", "Vert"]
   const hash = normalizedPlate.split("").reduce((a, c) => a + c.charCodeAt(0), 0)
+  const year = 2018 + (hash % 7)
   return {
     plate: normalizedPlate,
     brand: brands[hash % brands.length],
     model: models[hash % models.length],
-    year: 2018 + (hash % 7),
+    year,
     fuelType: fuels[hash % fuels.length],
     power: `${90 + (hash % 100)} ch`,
+    vin: `VF${hash}${year}DEMO${normalizedPlate.slice(0, 4)}`.padEnd(17, "0").slice(0, 17),
+    color: colors[hash % colors.length],
+    firstRegistration: `${year}-0${(hash % 9) + 1}-1${hash % 9}`,
+    critair: String(hash % 5),
+    energy: fuels[hash % fuels.length] === "Électrique" ? "EL" : fuels[hash % fuels.length] === "Diesel" ? "GO" : "ES",
+    cv: 4 + (hash % 8),
+    ptac: `${1500 + (hash % 500)} kg`,
     source: "demo",
   }
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// PROVIDERS RÉELS (à décommenter quand vous avez une clé API)
+// PROVIDERS RÉELS — implémentation SIV complète
 // ──────────────────────────────────────────────────────────────────────────
+
+/** Mappe une réponse API générique vers VehicleInfo avec tous les champs SIV */
+function mapToVehicleInfo(
+  plate: string,
+  data: Record<string, unknown>
+): VehicleInfo {
+  return {
+    plate,
+    brand: (data.brand as string) ?? (data.marque as string) ?? "Inconnu",
+    model: (data.model as string) ?? (data.modele as string) ?? "",
+    year: (data.year as number) ?? (data.annee as number) ?? null,
+    fuelType:
+      (data.fuel as string) ?? (data.carburant as string) ?? (data.energy as string) ?? null,
+    power: (data.power as string) ?? (data.puissance as string) ?? null,
+    vin: (data.vin as string) ?? (data.num_serie as string) ?? null,
+    color: (data.color as string) ?? (data.couleur as string) ?? null,
+    firstRegistration:
+      (data.firstRegistration as string) ??
+      (data.date_premiere_immat as string) ??
+      (data.premiere_circulation as string) ??
+      null,
+    critair: (data.critair as string) ?? (data.vignette_critair as string) ?? null,
+    energy: (data.energy as string) ?? (data.energie as string) ?? null,
+    cv: (data.cv as number) ?? (data.puissance_fiscale as number) ?? null,
+    ptac: (data.ptac as string) ?? (data.ptac_kg as string) ?? null,
+    source: "live",
+  }
+}
 
 async function lookupApiPlaqueImmatriculation(
   plate: string,
   apiKey: string
 ): Promise<VehicleInfo | null> {
-  // Exemple d'appel à apiplaqueimmatriculation.com
-  // Voir la documentation officielle pour le format exact
   try {
     const res = await fetch(
       `https://api.apiplaqueimmatriculation.com/v1/plate/${plate}`,
@@ -139,22 +223,13 @@ async function lookupApiPlaqueImmatriculation(
     )
     if (!res.ok) return null
     const data = await res.json()
-    return {
-      plate,
-      brand: data.brand ?? data.marque ?? null,
-      model: data.model ?? data.modele ?? null,
-      year: data.year ?? data.annee ?? null,
-      fuelType: data.fuel ?? data.carburant ?? null,
-      power: data.power ?? data.puissance ?? null,
-      source: "live",
-    }
+    return mapToVehicleInfo(plate, data)
   } catch {
     return null
   }
 }
 
 async function lookupApiPlaque(plate: string, apiKey: string): Promise<VehicleInfo | null> {
-  // Exemple d'appel à apiplaque.com
   try {
     const res = await fetch(`https://api.apiplaque.com/lookup?plate=${plate}`, {
       headers: { "X-API-Key": apiKey },
@@ -162,15 +237,29 @@ async function lookupApiPlaque(plate: string, apiKey: string): Promise<VehicleIn
     })
     if (!res.ok) return null
     const data = await res.json()
-    return {
-      plate,
-      brand: data.make ?? data.marque ?? null,
-      model: data.model ?? data.modele ?? null,
-      year: data.year ?? data.annee ?? null,
-      fuelType: data.fuel ?? data.carburant ?? null,
-      power: data.power ?? data.puissance ?? null,
-      source: "live",
-    }
+    return mapToVehicleInfo(plate, data)
+  } catch {
+    return null
+  }
+}
+
+async function lookupSivAuto(plate: string, apiKey: string): Promise<VehicleInfo | null> {
+  try {
+    const res = await fetch(
+      `https://api.siv-auto.com/v1/plaque/${plate}`,
+      {
+        headers: {
+          Authorization: `Token ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    )
+    if (!res.ok) return null
+    const data = await res.json()
+    // siv-auto retourne data.data.vehicule dans la plupart des cas
+    const vehicule = (data.data?.vehicule ?? data.vehicule ?? data) as Record<string, unknown>
+    return mapToVehicleInfo(plate, vehicule)
   } catch {
     return null
   }
@@ -212,6 +301,8 @@ export async function POST(request: NextRequest) {
         vehicle = await lookupApiPlaqueImmatriculation(normalized, apiKey)
       } else if (provider === "apiplaque") {
         vehicle = await lookupApiPlaque(normalized, apiKey)
+      } else if (provider === "siv-auto") {
+        vehicle = await lookupSivAuto(normalized, apiKey)
       }
       if (vehicle) {
         return NextResponse.json({ vehicle })

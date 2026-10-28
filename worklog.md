@@ -541,3 +541,59 @@ Stage Summary:
 - ✅ Responsive mobile + desktop
 - ✅ Lint propre, aucune erreur
 - Tous les modules fonctionnent et sont interconnectés.
+
+---
+Task ID: 48-51
+Agent: Orchestrator (main)
+Task: Intégration SIV (Système d'Immatriculation des Véhicules)
+
+Work Log:
+- Explication SIV fournie à l'utilisateur :
+  * SIV = registre officiel ANTS, NON accessible directement via API publique
+  * Accessible via providers commerciaux licenciés (apiplaqueimmatriculation, apiplaque, siv-auto)
+  * data.gouv.fr a un dataset ouvert mais limité aux véhicules opt-in
+- API vehicle-lookup enrichie avec champs SIV officiels :
+  * vin (Vehicle Identification Number)
+  * color (couleur)
+  * firstRegistration (1ère mise en circulation)
+  * critair (vignette Crit'Air)
+  * energy (code énergie : GO/ES/EL/ES-EL)
+  * cv (puissance fiscale)
+  * ptac (poids total autorisé en charge)
+- 5 véhicules démo enrichis avec tous les champs SIV
+- Nouveau provider siv-auto.com ajouté (3 providers au total)
+- mapToVehicleInfo() : mapping générique API → VehicleInfo (gère tous les formats de réponse)
+- Nouvelles API créées (admin only) :
+  * GET /api/siv/status → vérifie config SIV (provider, clé, mode)
+    - Liste les 3 providers disponibles avec prix et features
+    - Retourne availableProviders avec nom, URL, docs, coût, features
+  * POST /api/siv/test → teste la connexion avec une plaque réelle
+    - Mode live : appelle vehicle-lookup
+    - Mode démo : simulation avec délai réaliste (400ms) + mock SIV complet
+    - Retourne success, mode, duration, vehicle avec tous les champs SIV
+- Onglet "SIV" ajouté au panneau admin (4e onglet) :
+  * Statut SIV : configured/mode/provider/clé API preview
+  * Test de connexion : input plaque + bouton Tester + résultat détaillé
+  * Providers disponibles : 3 cartes avec prix, features, lien
+  * Instructions configuration .env avec code exemple
+- Imports ajoutés : Database, Search, Zap, Input
+- Lint : 0 erreur
+- Tests API curl :
+  * /api/siv/status sans admin → 401 ✓
+  * /api/siv/test sans admin → 401 ✓
+  * vehicle-lookup AB-123-CD → tous champs SIV (VIN, Crit'Air 2, 1ère immat 2021-03-15, Gris, 7cv, 1860kg, GO) ✓
+- Tests Agent Browser :
+  * Connexion admin → panneau avec 4 onglets (RDV, Avis, Stats, SIV) ✓
+  * Onglet SIV : statut "Mode démo", provider "Aucun", clé "Non configurée" ✓
+  * 3 providers affichés (apiplaqueimmatriculation, apiplaque, siv-auto) ✓
+  * Test plaque AB-123-CD → Succès 400ms, mode démo, Peugeot 308 avec VIN/Crit'Air/1ère immat ✓
+  * Instructions .env visibles ✓
+  * Aucune erreur console/runtime
+
+Stage Summary:
+- ✅ SIV intégré avec 3 providers réels (apiplaqueimmatriculation, apiplaque, siv-auto)
+- ✅ Champs SIV officiels complets (VIN, Crit'Air, 1ère immat, couleur, CV, PTAC, énergie)
+- ✅ Onglet admin SIV : statut + test de connexion + liste providers + instructions
+- ✅ Mode démo fonctionnel (mock SIV réaliste)
+- ✅ Activation production : ajouter VEHICLE_API_PROVIDER + VEHICLE_API_KEY dans .env
+- Aucune erreur. SIV pleinement opérationnel en mode démo, activable en production.
