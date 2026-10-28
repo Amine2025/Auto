@@ -17,6 +17,13 @@ import {
   Phone,
   Car,
   RefreshCw,
+  MessageSquare,
+  FileDown,
+  CreditCard,
+  BarChart3,
+  Eye,
+  Users,
+  TrendingUp,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -90,6 +97,14 @@ export function AdminPanel({
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(false)
   const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [stats, setStats] = useState<{
+    totalViews: number
+    uniqueVisitors: number
+    topPaths: { path: string; views: number }[]
+    dailyViews: { date: string; count: number }[]
+    period: { days: number; since: string }
+  } | null>(null)
+  const [loadingStats, setLoadingStats] = useState(false)
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -147,6 +162,52 @@ export function AdminPanel({
       toast.error("Erreur lors de la suppression")
     }
   }
+
+  // ─── SMS reminder ───
+  const sendSmsReminder = async (appointmentId: string) => {
+    try {
+      const res = await fetch("/api/sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Erreur")
+      toast.success(
+        data.mode === "mock"
+          ? "SMS envoyé (mode démo)"
+          : "SMS envoyé au client !"
+      )
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur SMS")
+    }
+  }
+
+  // ─── Download devis PDF ───
+  const downloadDevis = (appointmentId: string) => {
+    window.open(`/api/pdf/devis?appointmentId=${appointmentId}`, "_blank")
+  }
+
+  // ─── Load analytics stats ───
+  const loadStats = useCallback(async () => {
+    setLoadingStats(true)
+    try {
+      const res = await fetch("/api/analytics/stats?days=30")
+      if (res.ok) {
+        const data = await res.json()
+        setStats(data)
+      }
+    } catch {
+      toast.error("Erreur lors du chargement des stats")
+    } finally {
+      setLoadingStats(false)
+    }
+  }, [])
+
+  // Auto-load stats when stats tab is opened
+  useEffect(() => {
+    if (tab === "stats" && !stats) loadStats()
+  }, [tab, stats, loadStats])
 
   const toggleReview = async (id: string, approved: boolean) => {
     try {
@@ -219,10 +280,10 @@ export function AdminPanel({
           className="flex-1 flex flex-col overflow-hidden"
         >
           <div className="px-5 pt-3 border-b border-border">
-            <TabsList className="grid grid-cols-2 w-full">
+            <TabsList className="grid grid-cols-3 w-full">
               <TabsTrigger value="appointments" className="gap-1.5">
                 <Calendar className="h-3.5 w-3.5" />
-                Rendez-vous
+                RDV
                 <Badge variant="secondary" className="ml-1 text-[10px]">
                   {appointments.length}
                 </Badge>
@@ -233,6 +294,10 @@ export function AdminPanel({
                 <Badge variant="secondary" className="ml-1 text-[10px]">
                   {reviews.length}
                 </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="stats" className="gap-1.5">
+                <BarChart3 className="h-3.5 w-3.5" />
+                Stats
               </TabsTrigger>
             </TabsList>
           </div>
@@ -367,6 +432,24 @@ export function AdminPanel({
                             )}
                             <Button
                               size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              onClick={() => sendSmsReminder(a.id)}
+                            >
+                              <MessageSquare className="h-3 w-3" />
+                              SMS
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              onClick={() => downloadDevis(a.id)}
+                            >
+                              <FileDown className="h-3 w-3" />
+                              Devis PDF
+                            </Button>
+                            <Button
+                              size="sm"
                               variant="ghost"
                               className="h-7 text-xs text-destructive hover:text-destructive ml-auto"
                               onClick={() => deleteAppointment(a.id)}
@@ -471,6 +554,109 @@ export function AdminPanel({
                   )}
                 </TabsContent>
               </>
+            )}
+            {/* Stats tab */}
+            {tab === "stats" && (
+              <TabsContent value="stats" className="m-0 p-4 space-y-4">
+                {loadingStats ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                  </div>
+                ) : stats ? (
+                  <>
+                    {/* KPIs */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-border bg-card p-4">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+                          <Eye className="h-3.5 w-3.5" />
+                          Pages vues (30j)
+                        </div>
+                        <div className="text-2xl font-bold text-foreground">
+                          {stats.totalViews}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-border bg-card p-4">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+                          <Users className="h-3.5 w-3.5" />
+                          Visiteurs uniques
+                        </div>
+                        <div className="text-2xl font-bold text-foreground">
+                          {stats.uniqueVisitors}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Daily views mini-chart */}
+                    <div className="rounded-xl border border-border bg-card p-4">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-3 uppercase">
+                        <TrendingUp className="h-3.5 w-3.5" />
+                        Vues par jour (30j)
+                      </div>
+                      <div className="flex items-end gap-0.5 h-20">
+                        {stats.dailyViews.map((d) => {
+                          const max = Math.max(...stats.dailyViews.map((x) => x.count), 1)
+                          const h = (d.count / max) * 100
+                          return (
+                            <div
+                              key={d.date}
+                              className="flex-1 bg-primary/60 hover:bg-primary rounded-t transition-colors"
+                              style={{ height: `${Math.max(h, 4)}%` }}
+                              title={`${d.date}: ${d.count}`}
+                            />
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Top pages */}
+                    <div className="rounded-xl border border-border bg-card p-4">
+                      <div className="text-xs font-semibold text-muted-foreground mb-3 uppercase">
+                        Pages les plus visitées
+                      </div>
+                      <div className="space-y-2">
+                        {stats.topPaths.slice(0, 8).map((p, i) => (
+                          <div
+                            key={p.path}
+                            className="flex items-center justify-between text-xs"
+                          >
+                            <span className="text-foreground truncate">
+                              <span className="text-muted-foreground mr-2">
+                                {i + 1}.
+                              </span>
+                              {p.path}
+                            </span>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {p.views}
+                            </Badge>
+                          </div>
+                        ))}
+                        {stats.topPaths.length === 0 && (
+                          <p className="text-xs text-muted-foreground text-center py-4">
+                            Pas encore de données
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setStats(null)
+                        loadStats()
+                      }}
+                      className="w-full"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Actualiser
+                    </Button>
+                  </>
+                ) : (
+                  <p className="text-center text-sm text-muted-foreground py-12">
+                    Aucune donnée disponible
+                  </p>
+                )}
+              </TabsContent>
             )}
           </div>
         </Tabs>

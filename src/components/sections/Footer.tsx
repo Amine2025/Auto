@@ -167,6 +167,22 @@ export function Footer() {
           </div>
         </div>
 
+        {/* Google Maps embed */}
+        <div className="mt-8 rounded-2xl overflow-hidden border border-border">
+          <iframe
+            src={`https://www.google.com/maps?q=${encodeURIComponent(
+              `${GARAGE.address.street}, ${GARAGE.address.postalCode} ${GARAGE.address.city}`
+            )}&output=embed`}
+            width="100%"
+            height="220"
+            style={{ border: 0 }}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            title={`Carte — ${GARAGE.name}`}
+            className="grayscale-[0.4] contrast-110"
+          />
+        </div>
+
         {/* Bottom bar */}
         <div className="mt-10 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

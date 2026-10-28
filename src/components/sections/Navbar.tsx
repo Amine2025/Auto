@@ -11,6 +11,8 @@ import { AdminPanel } from "@/components/admin/AdminPanel"
 
 const NAV_LINKS = [
   { href: "#services", label: "Services" },
+  { href: "#diagnostic", label: "Diagnostic" },
+  { href: "#pneus", label: "Pneus" },
   { href: "#apropos", label: "À propos" },
   { href: "#rendezvous", label: "Rendez-vous" },
   { href: "#avis", label: "Avis" },

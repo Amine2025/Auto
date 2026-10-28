@@ -2,6 +2,8 @@ import { Navbar } from "@/components/sections/Navbar"
 import { Hero } from "@/components/sections/Hero"
 import { Stats } from "@/components/sections/Stats"
 import { Services } from "@/components/sections/Services"
+import { Diagnostic } from "@/components/diagnostic/Diagnostic"
+import { TireQuote } from "@/components/diagnostic/TireQuote"
 import { About } from "@/components/sections/About"
 import { Booking } from "@/components/sections/Booking"
 import { Reviews } from "@/components/sections/Reviews"
@@ -24,6 +26,8 @@ export default function Home() {
         <Hero />
         <Stats />
         <Services />
+        <Diagnostic />
+        <TireQuote />
         <About />
         <Booking />
         <Reviews />

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { z } from 'zod'
+import { sendEmail, buildRdvConfirmationEmail } from '@/lib/notifications'
 
 const appointmentSchema = z.object({
   serviceId: z.string().min(1, 'Service requis'),
@@ -100,6 +101,18 @@ export async function POST(request: NextRequest) {
       },
       include: { service: true },
     })
+
+    // Envoi automatique de l'email de confirmation (asynchrone, ne bloque pas)
+    sendEmail({
+      ...buildRdvConfirmationEmail({
+        customerName: appointment.customerName,
+        serviceName: appointment.service.title,
+        servicePrice: appointment.service.price,
+        date: appointment.date,
+        time: data.time,
+      }),
+      to: appointment.customerEmail,
+    }).catch((e) => console.error('[email confirmation]', e))
 
     return NextResponse.json({ appointment }, { status: 201 })
   } catch (error) {

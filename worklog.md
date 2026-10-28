@@ -360,3 +360,184 @@ Stage Summary:
 - ✅ Toast informe l'utilisateur de l'ouverture du panneau
 - ✅ Aucune erreur lint/runtime
 - L'utilisateur voit immédiatement l'interface admin après connexion.
+
+---
+Task ID: 29-32
+Agent: Orchestrator (main)
+Task: Intégration API plaque d'immatriculation française
+
+Work Log:
+- API route créée : src/app/api/vehicle-lookup/route.ts
+  * POST /api/vehicle-lookup avec body { plate }
+  * Validation Zod + format plaque française (SIV AA-123-AA ou FNI ancien)
+  * Normalisation de la plaque (uppercase, suppression séparateurs)
+  * Support multi-provider configurable via .env :
+    - VEHICLE_API_PROVIDER=apiplaqueimmatriculation + VEHICLE_API_KEY
+    - VEHICLE_API_PROVIDER=apiplaque + VEHICLE_API_KEY
+  * Mode démo automatique si pas de clé configurée (5 véhicules prédéfinis + génération déterministe pour autres plaques)
+  * Fallback gracieux : si l'API live échoue, bascule sur mode démo
+  * Timeout 8s pour éviter les blocages
+  * Retourne : { plate, brand, model, year, fuelType, power, source }
+- Booking.tsx mis à jour :
+  * Champ immatriculation avec bouton "Rechercher" intégré (icône loupe + spinner)
+  * Saisie en uppercase automatique
+  * Affichage des infos véhicule sous le champ (marque, modèle, année, carburant, puissance)
+  * Badge "Démo" (jaune) ou "SIV" (vert) selon la source des données
+  * Auto-remplissage du champ "Modèle du véhicule" avec brand + model + year
+  * Toast de succès/info selon le mode (live vs démo)
+  * État vehicleInfo réinitialisé dans resetForm()
+- Imports ajoutés : Search (lucide-react), Badge (shadcn/ui)
+- Lint : 0 erreur
+- Tests API curl :
+  * "AB-123-CD" → Peugeot 308, 2021, Diesel, 130 ch (démo)
+  * "ZZ-999-YY" → Renault Clio, 2022, Diesel, 119 ch (généré)
+  * "XYZ" → 400 "Plaque invalide"
+- Tests Agent Browser :
+  * Desktop : saisie "AB-123-CD" + clic Rechercher → Peugeot 308 (2021) auto-rempli + badge Démo ✓
+  * Mobile : saisie "GH-012-IJ" + clic Rechercher → Toyota Yaris Hybrid (2023) + badge Démo ✓
+  * Bouton Rechercher désactivé quand champ vide ✓
+  * Spinner pendant la recherche ✓
+
+Stage Summary:
+- ✅ API de recherche plaque d'immatriculation intégrée
+- ✅ Architecture modulaire : mode démo + 2 providers réels configurables
+- ✅ Auto-remplissage du modèle de véhicule dans le formulaire de RDV
+- ✅ Affichage des détails (marque, année, carburant, puissance) avec badge source
+- ✅ Responsive mobile + desktop
+- ✅ Pour activer une vraie API : ajouter VEHICLE_API_PROVIDER + VEHICLE_API_KEY dans .env
+- Aucune erreur. Fonctionnalité pleinement opérationnelle en mode démo.
+
+---
+Task ID: 33-41
+Agent: Orchestrator (main)
+Task: Intégration de TOUTES les APIs (Stripe, Email, Google Maps, SMS, PDF, Analytics)
+
+Work Log:
+- Dépendances installées : pdfkit, resend, stripe, twilio
+- Prisma : ajout modèles PageView + NotificationLog + db:push + generate
+- Lib notifications centralisée (src/lib/notifications.ts) :
+  * sendEmail() avec Resend (mode mock si pas de RESEND_API_KEY)
+  * sendSms() avec Twilio (mode mock si pas de TWILIO_*)
+  * buildRdvConfirmationEmail() template HTML orange/branded
+  * Log automatique de chaque notification en DB (NotificationLog)
+- API créées (7 nouvelles) :
+  * POST /api/notify — envoi email/SMS manuel ou par appointmentId
+  * POST /api/payment — Stripe PaymentIntent (acompte 30€, mode mock sans clé)
+  * POST /api/sms — rappel SMS RDV (admin only)
+  * POST /api/analytics/track — enregistre une visite de page
+  * GET /api/analytics/stats — KPIs + graphique + top pages (admin only)
+  * GET /api/pdf/devis — génère un PDF devis pour un RDV (pdfkit)
+- Booking : email de confirmation envoyé automatiquement après création RDV (asynchrone)
+- AnalyticsTracker : composant client qui track chaque visite de page (sessionId en localStorage)
+- Footer : carte Google Maps intégrée (iframe, sans clé API nécessaire)
+- AdminPanel enrichi :
+  * 3 onglets : RDV / Avis / Stats (avant: 2 onglets)
+  * Bouton SMS sur chaque RDV → envoie rappel Twilio (mode démo)
+  * Bouton "Devis PDF" sur chaque RDV → télécharge le PDF
+  * Onglet Stats : KPIs (pages vues, visiteurs uniques), graphique 30j, top pages
+- Booking confirmation card :
+  * Bouton "Télécharger le devis" (PDF)
+  * Bouton "Payer un acompte (30€)" (Stripe)
+- Configuration .env documentée dans le code :
+  * RESEND_API_KEY, NOTIFICATION_FROM (email)
+  * TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER (SMS)
+  * STRIPE_SECRET_KEY (paiement)
+  * VEHICLE_API_PROVIDER, VEHICLE_API_KEY (déjà fait avant)
+- Bug résolu : cache Prisma périmé après db:push → kill old next-server PID 1161 + rm -rf .next + restart propre
+- Lint : 0 erreur
+- Tests API curl :
+  * /api/notify email → {success:true, mode:"mock"} ✓
+  * /api/payment → clientSecret mock ✓
+  * /api/pdf/devis → PDF 2833 bytes, 2 pages, application/pdf ✓
+  * /api/analytics/track → {success:true} ✓
+  * /api/analytics/stats → 401 sans admin ✓
+- Tests Agent Browser :
+  * Carte Google Maps dans le footer ✓
+  * Connexion admin → panneau avec 3 onglets ✓
+  * Boutons SMS + Devis PDF sur chaque RDV ✓
+  * Clic SMS → toast "SMS envoyé (mode démo)" ✓
+  * Onglet Stats : KPIs + graphique + top pages ✓
+  * Confirmation RDV côté client : boutons "Télécharger le devis" + "Payer un acompte (30€)" ✓
+  * Clic "Payer un acompte" → toast "Paiement simulé (mode démo)" ✓
+  * Aucune erreur console/runtime
+
+Stage Summary:
+- ✅ 6 APIs intégrées : Stripe + Email (Resend) + Google Maps + SMS (Twilio) + PDF (pdfkit) + Analytics
+- ✅ Architecture modulaire : toutes fonctionnent en mode démo sans clé, activables via .env
+- ✅ Email de confirmation automatique après création RDV
+- ✅ Tracker analytics actif sur toutes les pages
+- ✅ Carte Google Maps dans le footer
+- ✅ Panneau admin enrichi : 3 onglets + boutons SMS/PDF sur RDV + stats analytics
+- ✅ Confirmation RDV avec boutons devis PDF + paiement Stripe
+- ✅ Lint propre, aucune erreur runtime
+- Toutes les APIs sont opérationnelles en mode démo. Pour activer en production, ajouter les clés dans .env.
+
+---
+Task ID: 42-47
+Agent: Orchestrator (main)
+Task: Module diagnostic IA + devis pneus + chatbot enrichi + RDV automatique
+
+Work Log:
+- API /api/diagnostic créée (LLM z-ai-web-dev-sdk) :
+  * Reçoit symptômes (bruit, voyant, panne), détails (type bruit, voyant), véhicule
+  * System prompt expert automobile → répond au format JSON structuré
+  * Retourne : problem, severity (low/medium/high/urgent), priceRange (min/max EUR),
+    recommendedService (matché avec services DB), explanation, recommendations[], urgency
+  * Validation Zod + extraction JSON robuste (gère markdown/texte autour)
+- API /api/tire-quote créée :
+  * 2 modes : par plaque (appelle vehicle-lookup) ou par dimensions manuelles
+  * Base de 14 pneus (Michelin, Bridgestone, Continental, Goodyear, Pirelli, Hankook, Kleber, Kumho)
+  * Filtre par saison (été/hiver/4 saisons)
+  * Tri par prix, forfait monte 15€/pneu
+  * Retourne : vehicle, dimensions, season, tires[], mountingFee, total
+- Composant Diagnostic.tsx créé :
+  * Questionnaire multi-étapes (3 étapes + résultat)
+    - Étape 1 : sélection symptômes (12 boutons avec emojis)
+    - Étape 2 : détails (type bruit, voyant, depuis quand, description libre)
+    - Étape 3 : véhicule (modèle + plaque optionnels)
+    - Étape 4 : résultat IA
+  * Indicateur de progression (3 points animés)
+  * Animation Framer Motion entre étapes
+  * Carte résultat : icône gravité, badge, problème, fourchette prix,
+    prestation recommandée, recommandations, urgence
+  * Bouton "Prendre rendez-vous" → dispatch event preselect-service avec le service recommandé
+  * Disclaimer "diagnostic préliminaire"
+- Composant TireQuote.tsx créé :
+  * Switch mode : Par plaque / Par dimensions
+  * Par plaque : input + bouton Rechercher
+  * Par dimensions : 3 champs (largeur/profil/diamètre) + filtre saison
+  * Liste résultats : marque, modèle, saison, note, stock, prix + monte
+  * Total "À partir de (4 pneus + monte)" + bouton Réserver
+  * Scrollable (max-h-96)
+- Sections intégrées dans page.tsx entre Services et About
+- Liens navbar : "Diagnostic" et "Pneus" ajoutés
+- Chatbot enrichi (system prompt /api/chat) :
+  * Détecte questions pneus → oriente vers section "Devis pneus"
+  * Détecte symptômes/diagnostic → oriente vers "Diagnostic IA"
+  * Rappelle que créneaux visibles en ligne (RDV automatique)
+- Bug fix : schéma Zod tire-quote rendu flexible (tous champs optionnels + refine)
+- Lint : 0 erreur
+- Tests API curl :
+  * diagnostic (bruit frein + voyant ABS) → severity high, 79-150€, Freinage ✓
+  * tire-quote par plaque AB-123-CD → 3 pneus 4 saisons (Bridgestone, Goodyear, Michelin) ✓
+  * chatbot "devis pneus" → oriente vers comparateur en ligne ✓
+  * chatbot "bruit frein + voyant ABS" → oriente vers module Diagnostic IA ✓
+- Tests Agent Browser :
+  * Navbar : liens "Diagnostic" et "Pneus" visibles ✓
+  * Section Diagnostic : 12 symptômes cliquables ✓
+  * Flux complet : sélection symptômes → détails → véhicule → lancer diagnostic IA ✓
+  * Résultat : problème, gravité, prix 79-200€, prestation Freinage, recommandations, urgence ✓
+  * Section Pneus : recherche par plaque AB-123-CD → 8 pneus Peugeot 308 205/55 R16 ✓
+  * Liste pneus : marque, modèle, prix, note, stock, total 280€ pour 4 + monte ✓
+  * Mobile responsive : diagnostic s'adapte (grille verticale) ✓
+  * Aucune erreur console/runtime
+
+Stage Summary:
+- ✅ Module Diagnostic IA intelligent (questionnaire → analyse LLM → estimation prix + prestation)
+- ✅ Module Devis Pneus (par plaque ou dimensions, 14 pneus, filtre saison, total monte)
+- ✅ Prise de RDV automatique liée au diagnostic (pré-remplit le service recommandé)
+- ✅ Chatbot enrichi : détecte intentions pneus/diagnostic et oriente vers les modules
+- ✅ Liens navbar : Diagnostic + Pneus
+- ✅ Responsive mobile + desktop
+- ✅ Lint propre, aucune erreur
+- Tous les modules fonctionnent et sont interconnectés.

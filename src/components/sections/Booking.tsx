@@ -16,12 +16,16 @@ import {
   CalendarCheck,
   ArrowRight,
   Sparkles,
+  Search,
+  FileDown,
+  CreditCard,
 } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
 import {
   Select,
   SelectContent,
@@ -91,6 +95,58 @@ export function Booking() {
 
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState<AppointmentResult | null>(null)
+
+  // Vehicle lookup state
+  const [vehicleInfo, setVehicleInfo] = useState<{
+    brand: string
+    model: string
+    year: number | null
+    fuelType: string | null
+    power: string | null
+    source: "live" | "demo"
+  } | null>(null)
+  const [lookingUpVehicle, setLookingUpVehicle] = useState(false)
+
+  // Vehicle lookup function — calls /api/vehicle-lookup
+  const lookupVehicle = async () => {
+    const plate = form.vehiclePlate.trim()
+    if (!plate) {
+      toast.error("Saisissez une plaque d'immatriculation")
+      return
+    }
+    setLookingUpVehicle(true)
+    setVehicleInfo(null)
+    try {
+      const res = await fetch("/api/vehicle-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plate }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || "Plaque introuvable")
+        return
+      }
+      const v = data.vehicle
+      setVehicleInfo(v)
+      // Auto-fill the vehicle model field
+      if (v.brand && v.model) {
+        setForm((f) => ({
+          ...f,
+          vehicleModel: `${v.brand} ${v.model}${v.year ? ` (${v.year})` : ""}`.trim(),
+        }))
+      }
+      if (v.source === "demo") {
+        toast.info("Véhicule trouvé (mode démo)")
+      } else {
+        toast.success("Véhicule trouvé !")
+      }
+    } catch {
+      toast.error("Erreur lors de la recherche du véhicule")
+    } finally {
+      setLookingUpVehicle(false)
+    }
+  }
 
   // Load services
   useEffect(() => {
@@ -188,6 +244,7 @@ export function Booking() {
     setDate(undefined)
     setTime("")
     setSlots([])
+    setVehicleInfo(null)
     setForm({
       customerName: "",
       customerEmail: "",
@@ -433,15 +490,62 @@ export function Booking() {
                       }
                       placeholder="Renault Clio 5"
                     />
-                    <Field
-                      icon={Sticker}
-                      label="Immatriculation"
-                      value={form.vehiclePlate}
-                      onChange={(v) =>
-                        setForm((f) => ({ ...f, vehiclePlate: v }))
-                      }
-                      placeholder="AB-123-CD"
-                    />
+                    <div>
+                      <Label className="text-sm font-medium flex items-center gap-1.5">
+                        <Sticker className="h-3.5 w-3.5 text-primary" />
+                        Immatriculation
+                      </Label>
+                      <div className="relative mt-1.5 flex gap-2">
+                        <Input
+                          value={form.vehiclePlate}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              vehiclePlate: e.target.value.toUpperCase(),
+                            }))
+                          }
+                          placeholder="AB-123-CD"
+                          className="pl-3 flex-1 uppercase"
+                          maxLength={20}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={lookupVehicle}
+                          disabled={lookingUpVehicle || !form.vehiclePlate.trim()}
+                          className="h-11 px-3 shrink-0"
+                          aria-label="Rechercher le véhicule"
+                        >
+                          {lookingUpVehicle ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Search className="h-4 w-4" />
+                          )}
+                          <span className="hidden sm:inline">Rechercher</span>
+                        </Button>
+                      </div>
+                      {vehicleInfo && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                          {vehicleInfo.source === "demo" && (
+                            <Badge variant="outline" className="text-[10px] py-0 border-yellow-500/40 text-yellow-500">
+                              Démo
+                            </Badge>
+                          )}
+                          {vehicleInfo.source === "live" && (
+                            <Badge variant="outline" className="text-[10px] py-0 border-green-500/40 text-green-500">
+                              SIV
+                            </Badge>
+                          )}
+                          <span className="text-muted-foreground">
+                            {vehicleInfo.brand} {vehicleInfo.model}
+                            {vehicleInfo.year && ` · ${vehicleInfo.year}`}
+                            {vehicleInfo.fuelType && ` · ${vehicleInfo.fuelType}`}
+                            {vehicleInfo.power && ` · ${vehicleInfo.power}`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <Label htmlFor="notes" className="text-sm font-medium">
@@ -561,6 +665,30 @@ function ConfirmationCard({
   onReset: () => void
 }) {
   const apptDate = new Date(appointment.date)
+  const [paying, setPaying] = useState(false)
+
+  const handlePayment = async (appointmentId: string) => {
+    setPaying(true)
+    try {
+      const res = await fetch("/api/payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appointmentId }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Erreur")
+      if (data.mode === "mock") {
+        toast.success("Paiement simulé (mode démo) — configurez Stripe pour activer")
+      } else {
+        toast.success("Paiement initié ! Vous allez être redirigé vers Stripe.")
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur de paiement")
+    } finally {
+      setPaying(false)
+    }
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -632,7 +760,29 @@ function ConfirmationCard({
         >
           Réserver un autre RDV
         </Button>
-        <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground">
+        <Button
+          variant="outline"
+          onClick={() =>
+            window.open(`/api/pdf/devis?appointmentId=${appointment.id}`, "_blank")
+          }
+          className="border-border"
+        >
+          <FileDown className="h-4 w-4" />
+          Télécharger le devis
+        </Button>
+        <Button
+          onClick={() => handlePayment(appointment.id)}
+          disabled={paying}
+          className="bg-primary hover:bg-primary/90 text-primary-foreground"
+        >
+          {paying ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <CreditCard className="h-4 w-4" />
+          )}
+          Payer un acompte (30€)
+        </Button>
+        <Button asChild variant="secondary">
           <a href={GARAGE.mapsUrl} target="_blank" rel="noopener noreferrer">
             Voir l&apos;itinéraire
             <ArrowRight className="h-4 w-4" />
