@@ -51,4 +51,13 @@ prompt
 
 server.log
 # Skills directory
-/skills/
+/skills/node_modules/
+.next/
+.env
+.env.local
+__pycache__/
+venv/
+*.db
+*.sqlite
+*.tar
+*.zip
