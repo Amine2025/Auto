@@ -61,3 +61,13 @@ venv/
 *.sqlite
 *.tar
 *.zip
+node_modules/
+.next/
+.env
+.env.local
+__pycache__/
+venv/
+*.db
+*.sqlite
+*.tar
+*.zip
