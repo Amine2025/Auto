@@ -597,3 +597,33 @@ Stage Summary:
 - ✅ Mode démo fonctionnel (mock SIV réaliste)
 - ✅ Activation production : ajouter VEHICLE_API_PROVIDER + VEHICLE_API_KEY dans .env
 - Aucune erreur. SIV pleinement opérationnel en mode démo, activable en production.
+
+---
+Task ID: 52-54
+Agent: Orchestrator (main)
+Task: Remplacement du chatbot custom par le widget externe (bot-id 5121cfc0)
+
+Work Log:
+- ChatWidget custom retiré de src/app/page.tsx (import + composant supprimés)
+- Script externe intégré dans src/app/layout.tsx via next/script :
+  * <Script src="https://supposed-extras-climbing-negotiation.trycloudflare.com/widget.js" data-bot-id="5121cfc0" strategy="afterInteractive" />
+  * strategy="afterInteractive" = chargé après l'hydration React (recommandé pour widgets tiers)
+  * data-bot-id="5121cfc0" transmis au script via attribut HTML
+- Script accessible vérifié : HTTP 200, 7546 bytes, application/javascript
+- Lint : 0 erreur
+- Vérification Agent Browser :
+  * Script injecté dans le DOM (script[src*="trycloudflare"]) ✓
+  * Attribut data-bot-id="5121cfc0" présent ✓
+  * Bouton de chat créé : div#cb-btn-5121cfc0 (56x56px, fixed bottom-right) ✓
+  * Fenêtre de chat créée : div#cb-win-5121cfc0 ✓
+  * Clic sur bouton → fenêtre s'ouvre (350x480px) ✓
+  * Widget "Mecano" : en-tête bleu, message d'accueil, suggestions (tarifs, horaires, RDV, contact), champ saisie avec micro ✓
+  * Aucune erreur console/runtime
+- Ancien composant ChatWidget conservé en place mais non utilisé (peut être supprimé si souhaité)
+
+Stage Summary:
+- ✅ Chatbot custom remplacé par le widget externe (bot-id 5121cfc0)
+- ✅ Script intégré via next/script (strategy afterInteractive)
+- ✅ Widget bleu "Mecano" fonctionnel (bouton + fenêtre de chat)
+- ✅ Suggestions intégrées au widget (tarifs, horaires, RDV, contact)
+- ✅ Aucune erreur, lint propre

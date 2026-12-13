@@ -9,7 +9,6 @@ import { Booking } from "@/components/sections/Booking"
 import { Reviews } from "@/components/sections/Reviews"
 import { CTA } from "@/components/sections/CTA"
 import { Footer } from "@/components/sections/Footer"
-import { ChatWidget } from "@/components/chat/ChatWidget"
 
 export default function Home() {
   return (
@@ -35,9 +34,6 @@ export default function Home() {
       </main>
 
       <Footer />
-
-      {/* Floating AI chatbot assistant */}
-      <ChatWidget />
     </div>
   )
 }

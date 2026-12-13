@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
@@ -66,6 +67,13 @@ export default function RootLayout({
         </Providers>
         <Toaster />
         <SonnerToaster position="bottom-right" />
+
+        {/* External chatbot widget (Cloudflare-hosted, bot-id: 5121cfc0) */}
+        <Script
+          src="https://supposed-extras-climbing-negotiation.trycloudflare.com/widget.js"
+          data-bot-id="5121cfc0"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
