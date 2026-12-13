@@ -627,3 +627,57 @@ Stage Summary:
 - ✅ Widget bleu "Mecano" fonctionnel (bouton + fenêtre de chat)
 - ✅ Suggestions intégrées au widget (tarifs, horaires, RDV, contact)
 - ✅ Aucune erreur, lint propre
+
+---
+Task ID: 55-60
+Agent: Orchestrator (main)
+Task: Compteur numérique de visiteurs + politique de confidentialité RGPD
+
+Work Log:
+- API /api/visitors créée (GET) :
+  * total : nombre total de pages vues
+  * unique : visiteurs uniques (sessions distinctes)
+  * today : pages vues aujourd'hui
+  * Cache 60 secondes pour limiter la charge DB
+  * Pas d'auth requise (public)
+- Composant VisitorCounter créé :
+  * 3 cartes : Visites (orange), Visiteurs (orange), Aujourd'hui (vert)
+  * Icônes distinctes (Eye, Users, TrendingUp)
+  * Formatage FR (toLocaleString)
+  * Animation Framer Motion à l'apparition
+  * Intégré dans le footer
+- Page /politique-confidentialite créée (RGPD complète) :
+  * 9 sections : Préambule, Données collectées, Finalités, Cookies, Destinataires,
+    Durée de conservation, Droits RGPD, Sécurité, Contact
+  * 2 tableaux (cookies + durées de conservation)
+  * Liste des 7 droits RGPD (accès, rectification, effacement, limitation, portabilité, opposition, retrait consentement)
+  * Lien vers la CNIL (https://www.cnil.fr/fr/plaintes)
+  * Encadré "Demande de suppression" (art. 17 RGPD, délai 30 jours)
+  * Métadonnées SEO dédiées
+- Bannière cookies RGPD créée (CookieBanner) :
+  * Apparition après 1,5s si pas de consentement
+  * Boutons "Accepter" / "Refuser"
+  * Lien vers /politique-confidentialite
+  * Consentement stocké en localStorage (versionné pour re-demande si changement)
+  * Animation Framer Motion (slide-up)
+  * Responsive mobile (boutons pleine largeur)
+- Lien "Politique de confidentialité (RGPD)" ajouté dans le footer (avec icône Shield)
+- Bug lint résolu : useState avec initializer function au lieu de setState dans useEffect
+- Lint : 0 erreur
+- Tests API curl :
+  * /api/visitors → {total: 30, unique: 8, today: 9, updatedAt: ...} ✓
+  * /politique-confidentialite → HTTP 200, titre "Politique de confidentialité RGPD | Mécanique Auto" ✓
+- Tests Agent Browser :
+  * Bannière cookies RGPD affichée après 1,5s (boutons Accepter/Refuser + lien) ✓
+  * Compteur footer desktop : 30 visites, 8 visiteurs, 9 aujourd'hui ✓
+  * Page RGPD : 9 sections + 2 tableaux + droits + encadré suppression ✓
+  * Responsive mobile : bannière + compteur correctement adaptés ✓
+  * Aucune erreur console/runtime
+
+Stage Summary:
+- ✅ Compteur numérique de visiteurs (3 KPIs : total / unique / aujourd'hui) dans le footer
+- ✅ Page RGPD complète avec 9 sections, tableaux, droits, contact CNIL
+- ✅ Bannière cookies RGPD avec accepter/refuser + lien vers politique
+- ✅ Lien politique de confidentialité dans le footer
+- ✅ Responsive mobile + desktop
+- ✅ Lint propre, aucune erreur

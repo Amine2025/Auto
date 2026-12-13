@@ -10,8 +10,11 @@ import {
   Ghost,
   Navigation,
   ShieldCheck,
+  Shield,
 } from "lucide-react"
 import { GARAGE } from "@/lib/garage"
+import { VisitorCounter } from "@/components/visitor-counter"
+import { CookieBanner } from "@/components/cookie-banner"
 
 export function Footer() {
   const scrollTo = (href: string) => {
@@ -183,6 +186,23 @@ export function Footer() {
           />
         </div>
 
+        {/* Visitor counter + RGPD links */}
+        <div className="mt-8 grid sm:grid-cols-2 gap-6 items-center">
+          <VisitorCounter />
+          <div className="flex flex-col sm:items-end gap-2">
+            <a
+              href="/politique-confidentialite"
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              Politique de confidentialité (RGPD)
+            </a>
+            <span className="text-xs text-muted-foreground">
+              Gestion des cookies disponible en bas d&apos;écran
+            </span>
+          </div>
+        </div>
+
         {/* Bottom bar */}
         <div className="mt-10 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -198,6 +218,9 @@ export function Footer() {
           </div>
         </div>
       </div>
+
+      {/* RGPD cookie banner */}
+      <CookieBanner />
     </footer>
   )
 }
